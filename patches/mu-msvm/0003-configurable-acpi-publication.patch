@@ -1,0 +1,138 @@
+diff --git a/MsvmPkg/AcpiPlatformDxe/AcpiPlatform.c b/MsvmPkg/AcpiPlatformDxe/AcpiPlatform.c
+--- a/MsvmPkg/AcpiPlatformDxe/AcpiPlatform.c
++++ b/MsvmPkg/AcpiPlatformDxe/AcpiPlatform.c
+@@ -21,6 +21,7 @@
+ #include <AcpiPlatform.h>
+ #include <AcpiReplacementTable.h>
+ #include <IsolationTypes.h>
++#include <LimiarAcpiPublication.h>
+ 
+ typedef EFI_STATUS (*INIT_ROUTINE)(
+   EFI_ACPI_DESCRIPTION_HEADER *
+@@ -74,6 +75,10 @@
+   INIT_TABLE_ENTRY  *entry;
+   UINT32            index;
+ 
++  if (!LimiarAcpiTableEnabled (Table->Signature)) {
++    return EFI_UNSUPPORTED;
++  }
++
+   for (index = 0; index < NUM_TABLE_ENTRIES; index++) {
+     entry = &AcpiInitTable[index];
+     if (entry->signature == Table->Signature) {
+@@ -136,6 +141,10 @@
+   while (hob != NULL) {
+     EFI_ACPI_DESCRIPTION_HEADER  *table = AcpiReplacementTableFromHob (hob);
+ 
++    if (table == NULL) {
++      return EFI_INVALID_PARAMETER;
++    }
++
+     DEBUG ((
+       DEBUG_INFO,
+       "Installing VMM-provided ACPI table: %.4a (0x%08x)\n",
+@@ -147,7 +156,7 @@
+-    status = AcpiTable->InstallAcpiTable (
++    status = LimiarInstallReplacementTable (
+                           AcpiTable,
+                           table,
+                           table->Length,
+                           &tableHandle
+                           );
+ 
+diff --git a/MsvmPkg/AcpiPlatformDxe/AcpiPlatformDxe.inf b/MsvmPkg/AcpiPlatformDxe/AcpiPlatformDxe.inf
+--- a/MsvmPkg/AcpiPlatformDxe/AcpiPlatformDxe.inf
++++ b/MsvmPkg/AcpiPlatformDxe/AcpiPlatformDxe.inf
+@@ -40,6 +40,7 @@
+     HobLib
+     IoLib
+     IsolationLib
++    MemoryAllocationLib
+     PcdLib
+     UefiBootServicesTableLib
+     UefiDriverEntryPoint
+diff --git a/MsvmPkg/AcpiPlatformDxe/Dsdt.c b/MsvmPkg/AcpiPlatformDxe/Dsdt.c
+--- a/MsvmPkg/AcpiPlatformDxe/Dsdt.c
++++ b/MsvmPkg/AcpiPlatformDxe/Dsdt.c
+@@ -11,6 +11,7 @@
+ #include <Library/UefiBootServicesTableLib.h>
+ #include <Library/MemoryAllocationLib.h>
+ #include "AcpiPlatform.h"
++#include <LimiarFirmwareProfile.h>
+ 
+ #pragma pack(1)
+ 
+@@ -132,6 +133,9 @@
+   data->TpmEnabled              = PcdGetBool (PcdTpmEnabled);
+   data->OempEnabled             = PcdGetBool (PcdLoadOempTable);
+   data->HibernateEnabled        = PcdGetBool (PcdHibernateEnabled);
++#ifdef LIMIAR_ACPI_HIBERNATE_ENABLED
++  data->HibernateEnabled        = LIMIAR_ACPI_HIBERNATE_ENABLED;
++#endif
+   data->PmemEnabled             = mHardwareIsolatedNoParavisor ? 0 : (GetNfitSize () > 0);
+   data->VirtualBatteryEnabled   = PcdGetBool (PcdVirtualBatteryEnabled);
+   data->SgxMemoryEnabled        = PcdGetBool (PcdSgxMemoryEnabled);
+diff --git a/MsvmPkg/AcpiTables/Dsdt.asl b/MsvmPkg/AcpiTables/Dsdt.asl
+--- a/MsvmPkg/AcpiTables/Dsdt.asl
++++ b/MsvmPkg/AcpiTables/Dsdt.asl
+@@ -5,6 +5,12 @@
+   SPDX-License-Identifier: BSD-2-Clause-Patent
+ **/
+ 
++#include <LimiarFirmwareProfile.h>
++#if defined(LIMIAR_ACPI_PCH_CONTAINER_ENABLED) && LIMIAR_ACPI_PCH_CONTAINER_ENABLED
++#define VMOD PCH0
++#define VMBS LPC0
++#endif
++
+ // Establish local define for architecture
+ 
+ #if defined(MDE_CPU_X64) || defined(MDE_CPU_IA32)
+@@ -87,10 +93,16 @@
+ 
+     // Define the S4 hibernate state only if configured.
+ 
++#if defined(LIMIAR_ACPI_HIBERNATE_ENABLED)
++#if LIMIAR_ACPI_HIBERNATE_ENABLED
++    Name(\_S4, Package(2){1, 0})
++#endif
++#else
+     If(LGreater(HCFG, 0))
+     {
+         Name(\_S4, Package(2){1, 0})
+     }
++#endif
+ 
+     Scope(\_SB)
+     {
+@@ -642,6 +654,12 @@
+         Name(_CID, Package (3) { "VM_Gen_Counter", "VMGENCTR", "Hyper_V_Gen_Counter_V1" })
+         Name(_UID, 0)
+         Name(_DDN, "VM_Gen_Counter")
++#if defined(LIMIAR_ACPI_GENERATION_COUNTER_ENABLED) && !LIMIAR_ACPI_GENERATION_COUNTER_ENABLED
++        Method(_STA, 0)
++        {
++            Return(0x0)
++        }
++#endif
+         Method(ADDR, 0)
+         {
+             Name(LPKG, Package(){0, 0})
+@@ -701,6 +719,17 @@
+             Interrupt(ResourceConsumer, Edge, ActiveHigh, Exclusive) {FixedPcdGet8(PcdRtcVector)}
+         })
+     }
++#if defined(LIMIAR_ACPI_LEGACY_TIMER_ENABLED) && LIMIAR_ACPI_LEGACY_TIMER_ENABLED
++    Device(\_SB.TIMR)
++    {
++        Name(_HID, EISAID("PNP0100")) // AT system timer
++        Name(_UID, 0)
++        Name(_CRS, ResourceTemplate()
++        {
++            IO(Decode16, 0x0040, 0x0040, 0x01, 0x04)
++        })
++    }
++#endif
+ #endif
+ 
+     // Processor Aggregator Device  ===========================================

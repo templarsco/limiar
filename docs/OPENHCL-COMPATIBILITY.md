@@ -53,18 +53,32 @@ The [kernel anti-cheat, nested Hyper-V, and GPU-PV compatibility study](KERNEL-C
 documents the nested-virtualization clock/root-partition study and the
 `VirtualRender` / `vrd.sys` root-cause isolation behind EasyAntiCheat `301`.
 
-## Selected Source Reference
+## Reproducible Public Source & Build Path
 
-The [neutral Limiar base](LIMIAR-FIRMWARE-BASE.md) includes an editable
-project-named JSON profile, a metadata generator and tests. It does not
-contain upstream firmware sources, the private producer patches, an image
-builder/installer, or a compiled UEFI/IGVM image. Generating C/DSC metadata
-is not the same as building or booting firmware.
+The public repository now ships a complete reproducible build-and-boot path
+from pinned Microsoft upstream sources (`runtime/openhcl.json` +
+`runtime/openvmm.json`):
 
-The profile keeps the VM characteristic enabled, contains no copied
-physical-machine identities and leaves runtime-owned UUID/serial values
-outside its schema. The experimental ACPI publication controls and native
-CPU investigations are not included in this public reference.
+- **End-to-end setup tutorial (AMD & NVIDIA GPU-PV + OpenHCL + Streaming):**
+  [NATIVE-OPENHCL-SETUP.md](NATIVE-OPENHCL-SETUP.md)
+- **SMBIOS/ACPI customization tutorial & auto-detected parallel builder:**
+  [SMBIOS-CUSTOMIZATION.md](SMBIOS-CUSTOMIZATION.md),
+  [profiles/openhcl/limiar-reference.json](../profiles/openhcl/limiar-reference.json) (Neutral),
+  [profiles/openhcl/bare-metal-reference.json](../profiles/openhcl/bare-metal-reference.json) (Bare-Metal), and
+  [scripts/openhcl/New-ParallelSmbiosProfile.ps1](../scripts/openhcl/New-ParallelSmbiosProfile.ps1)
+- **Pinned `mu_msvm` patches & build pipeline:**
+  [patches/mu-msvm/](../patches/mu-msvm/README.md),
+  `Prepare-Firmware.ps1`, `Build-Firmware.ps1`, `Build-Igvm.ps1`,
+  `verify_igvm.py`, `New-OpenHclVm.ps1`, `Collect-GuestFirmware.ps1`,
+  `Test-GuestFirmware.ps1`, and vendor-aware `Prepare-GpuPvDriver.ps1`
+- **Recommended display, audio & input path:**
+  Guest IddCx virtual display + **Steam Remote Play**, **Parsec**,
+  **Moonlight (Sunshine/Apollo)**, or streaming tools built on
+  [**PyroWave**](https://github.com/Themaister/pyrowave) (in-repo custom
+  viewers are retired)
+
+Private lab firmware binaries, private machine serials, and in-RAM kernel
+patching experiments remain excluded per [PUBLICATION-REVIEW.md](PUBLICATION-REVIEW.md).
 
 ## Current Priorities
 

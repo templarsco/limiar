@@ -90,11 +90,28 @@ function ConvertTo-LimiarFirmwareFiles {
         'release_minor', 'virtual_machine') 'bios'
     $acpiKeys = @('oem_id', 'oem_table_id', 'oem_revision', 'creator_id', 'creator_revision')
     $platformDefine = ''
+    $acpiDefines = [Collections.Generic.List[string]]::new()
     if ($Profile.schema_version -eq 2 -and $acpi -is [Collections.IDictionary] -and
         $acpi.Contains('preferred_pm_profile')) {
         $acpiKeys += 'preferred_pm_profile'
         Assert-FirmwareInteger $acpi.preferred_pm_profile 8 'acpi.preferred_pm_profile'
         $platformDefine = "#define LIMIAR_ACPI_PREFERRED_PM_PROFILE $($acpi.preferred_pm_profile)"
+    }
+    if ($Profile.schema_version -eq 2 -and $acpi -is [Collections.IDictionary]) {
+        foreach ($option in @(
+            @('profile_replacement_headers', 'LIMIAR_ACPI_PROFILE_REPLACEMENT_HEADERS'),
+            @('waet_enabled', 'LIMIAR_ACPI_WAET_ENABLED'),
+            @('low_power_s0_idle_capable', 'LIMIAR_ACPI_LOW_POWER_S0_IDLE_CAPABLE'),
+            @('hibernate_enabled', 'LIMIAR_ACPI_HIBERNATE_ENABLED'),
+            @('legacy_timer_enabled', 'LIMIAR_ACPI_LEGACY_TIMER_ENABLED'),
+            @('generation_counter_enabled', 'LIMIAR_ACPI_GENERATION_COUNTER_ENABLED'),
+            @('pch_container_enabled', 'LIMIAR_ACPI_PCH_CONTAINER_ENABLED')
+        )) {
+            if (-not $acpi.Contains($option[0])) { continue }
+            $acpiKeys += $option[0]
+            if ($acpi[$option[0]] -isnot [bool]) { throw "acpi.$($option[0]) must be a boolean" }
+            $acpiDefines.Add("#define $($option[1]) $([int]$acpi[$option[0]])")
+        }
     }
     Assert-FirmwareKeys $acpi $acpiKeys 'acpi'
 
@@ -153,6 +170,7 @@ function ConvertTo-LimiarFirmwareFiles {
 "@
     if ($machineDefines) { $header = $header.Replace('#endif', "$machineDefines`n#endif") }
     if ($platformDefine) { $header = $header.Replace('#endif', "$platformDefine`n#endif") }
+    if ($acpiDefines.Count) { $header = $header.Replace('#endif', ($acpiDefines -join "`n") + "`n#endif") }
     $dsc = @"
 # Generated from the same profile as LimiarFirmwareProfile.h.
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVendor|L"$($bios.vendor)"

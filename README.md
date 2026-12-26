@@ -39,11 +39,39 @@ production installer:
 | Area | Evidence and remaining scope |
 |---|---|
 | Runtime | Native Hyper-V + real OpenHCL VTL2 + custom `mu_msvm` booted in one persistent Windows guest with nested Hyper-V (`hvax64.exe` L1) |
-| Firmware | Configured BIOS, SMBIOS Type 0/1/2/3/4/17, desktop FADT (virtual battery disabled), and post-boot VTL2 ACPI `DSDT` cleanup verified in the guest |
+| Public Reproducible Build | Pinned `mu_msvm` (`v26.0.36`) + OpenVMM (`f60e3d6a`), clean producer patches (`0001`–`0003`), Neutral + Bare-Metal + Auto-Detected Parallel SMBIOS profiles, IGVM builder/verifier, VM creator, and AMD/NVIDIA GPU-PV driver packager — see [NATIVE-OPENHCL-SETUP.md](docs/NATIVE-OPENHCL-SETUP.md) |
+| Firmware | Configured BIOS, SMBIOS Type 0/1/2/3/4/17, desktop FADT (virtual battery disabled), and post-boot VTL2 ACPI `DSDT` cleanup verified in the lab; public `mu_msvm` patches cover Type 0/1/2/3 + ACPI policies cleanly from source |
 | Nested Virtualization & Clock Telemetry | Enabling host nested virtualization (`ExposeVirtualizationExtensions`) + guest Hyper-V transitions the guest into an L1 root partition, replacing Task Manager's *"Virtual machine: Yes"* with live CPU clock speeds and *"Virtualization: Enabled"* |
-| GPU-PV | Hardware D3D11 and Direct3D 12 (Feature Level SM6) workloads verified in that same guest on a shared RX 9070 XT while retaining the host GPU |
+| GPU-PV | Hardware D3D11 and Direct3D 12 (Feature Level SM6) workloads verified in that same guest on a shared RX 9070 XT while retaining the host GPU; unified AMD + NVIDIA driver staging script included (NVIDIA path untested locally) |
 | Kernel Anti-Cheat & Applications | All tested kernel-level anti-cheats and protected titles run cleanly on the current native base: **Skate 4** (EA Javelin), **Wuthering Waves**, **Marvel Rivals**, and **Roblox** worked on the first try by removing Hyper-V parameters with complete SMBIOS customization; **EasyAntiCheat EOS** (**VRChat** and **Fortnite** DX12 SM6) took the longest investigation and passes with code `301` once nested Hyper-V parity and the GPU-PV `VirtualRender`/`vrd.sys` driver surface are aligned |
-| Looking Glass | Native guest capture, transport, and physical-Windows viewer/input are the next complete public delivery; not packaged as a public release yet |
+| Display & Input | Recommended public path: guest virtual display (IddCx) paired with **Steam Remote Play**, **Parsec**, **Moonlight (Sunshine/Apollo)**, or streaming tools implementing [**PyroWave**](https://github.com/Themaister/pyrowave) over the local Hyper-V switch (custom in-repo viewer retired) |
+
+![Limiar Native Workflow Execution](docs/assets/limiar-native-workflow.gif)
+
+### Quickstart: Build & Run Native OpenHCL + Custom SMBIOS + GPU-PV
+
+1. **Follow the full reproducible guide (AMD & NVIDIA):** [docs/NATIVE-OPENHCL-SETUP.md](docs/NATIVE-OPENHCL-SETUP.md)
+2. **Generate a parallel SMBIOS/ACPI profile auto-detected from your host** (or edit the [Neutral](profiles/openhcl/limiar-reference.json) or [Bare-Metal](profiles/openhcl/bare-metal-reference.json) templates — see [docs/SMBIOS-CUSTOMIZATION.md](docs/SMBIOS-CUSTOMIZATION.md)):
+   ```powershell
+   pwsh -NoProfile -File .\scripts\openhcl\New-ParallelSmbiosProfile.ps1 -Mode BareMetal -OutputPath .limiar\profiles\my-parallel.json
+   ```
+3. **Compile `mu_msvm` UEFI (`MSVM.fd`) and package OpenHCL IGVM (WSL2):**
+   ```powershell
+   $prep = pwsh -NoProfile -File .\scripts\openhcl\Prepare-Firmware.ps1 -ProfilePath .limiar\profiles\my-parallel.json -CloneIfMissing
+   pwsh -NoProfile -File .\scripts\openhcl\Build-Firmware.ps1 -SourcePath $prep.Directory -Phase Setup
+   pwsh -NoProfile -File .\scripts\openhcl\Build-Firmware.ps1 -SourcePath $prep.Directory -Phase Update
+   pwsh -NoProfile -File .\scripts\openhcl\Build-Firmware.ps1 -SourcePath $prep.Directory -Phase Build
+   $igvm = pwsh -NoProfile -File .\scripts\openhcl\Build-Igvm.ps1 -SourcePath $prep.Directory -BuildLabel limiar-custom -CloneIfMissing
+   ```
+4. **Create the OpenHCL VM, stage your AMD or NVIDIA GPU-PV driver payload, and connect via Steam Remote Play, Parsec, Moonlight, or a [PyroWave](https://github.com/Themaister/pyrowave) client:**
+   ```powershell
+   pwsh -NoProfile -File .\scripts\openhcl\New-OpenHclVm.ps1 -VmName Limiar-OpenHCL-01 -IgvmPath $igvm.Image -GpuInstancePath "<GPU_INTERFACE>" -EnableNestedVirtualization -Apply
+   pwsh -NoProfile -File .\scripts\openhcl\Prepare-GpuPvDriver.ps1 -Adapter "RX 9070 XT" -OutputDirectory .limiar\gpu-payload
+   ```
+
+| Parallel SMBIOS Profile Builder | Hardware GPU-PV D3D11 Verification |
+|---|---|
+| ![Parallel SMBIOS Profile Builder](docs/assets/parallel-smbios-builder.png) | ![Hardware GPU-PV Verification](docs/assets/gpu-pv-d3d11-verified.png) |
 
 The EAC and kernel anti-cheat compatibility milestone on the current native
 OpenHCL + GPU-PV base is now confirmed in the lab (see the
@@ -331,6 +359,8 @@ cargo test --workspace --all-targets --locked
 .\scripts\Invoke-ManagedValidation.ps1
 ```
 
+- [Reproducible native OpenHCL + GPU-PV setup guide (AMD & NVIDIA)](docs/NATIVE-OPENHCL-SETUP.md)
+- [SMBIOS & ACPI customization guide](docs/SMBIOS-CUSTOMIZATION.md)
 - [Complete development plan and status](docs/DEVELOPMENT-PLAN.md)
 - [Active OpenHCL workstream](docs/OPENHCL-COMPATIBILITY.md)
 - [Kernel anti-cheat, nested Hyper-V, and GPU-PV compatibility study](docs/KERNEL-COMPATIBILITY-STUDY.md)

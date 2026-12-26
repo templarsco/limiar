@@ -1,0 +1,31 @@
+diff --git a/MsvmPkg/AcpiPlatformDxe/Facp.c b/MsvmPkg/AcpiPlatformDxe/Facp.c
+--- a/MsvmPkg/AcpiPlatformDxe/Facp.c
++++ b/MsvmPkg/AcpiPlatformDxe/Facp.c
+@@ -11,6 +11,7 @@
+ #include <Library/BaseMemoryLib.h>
+ 
+ #include <BiosInterface.h>
++#include <LimiarFirmwareProfile.h>
+ 
+ EFI_STATUS
+ FacpInitializeTable (
+@@ -72,6 +73,19 @@
+     facp->PreferredPmProfile = EFI_ACPI_6_2_PM_PROFILE_MOBILE;
+   }
+ 
++#ifdef LIMIAR_ACPI_PREFERRED_PM_PROFILE
++  // An explicit machine profile takes precedence over the virtual battery hint.
++  facp->PreferredPmProfile = LIMIAR_ACPI_PREFERRED_PM_PROFILE;
++#endif
++
++#ifdef LIMIAR_ACPI_LOW_POWER_S0_IDLE_CAPABLE
++  if (LIMIAR_ACPI_LOW_POWER_S0_IDLE_CAPABLE) {
++    facp->Flags |= EFI_ACPI_6_2_LOW_POWER_S0_IDLE_CAPABLE;
++  } else {
++    facp->Flags &= ~EFI_ACPI_6_2_LOW_POWER_S0_IDLE_CAPABLE;
++  }
++#endif
++
+   //
+   // If this is a HW-isolated VM, report it as hardware reduced. Zero out any of
+   // filled in legacy structures.

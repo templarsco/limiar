@@ -1,0 +1,252 @@
+diff --git a/MsvmPkg/Include/AcpiTables.h b/MsvmPkg/Include/AcpiTables.h
+index cfec048..12626f7 100644
+--- a/MsvmPkg/Include/AcpiTables.h
++++ b/MsvmPkg/Include/AcpiTables.h
+@@ -7,6 +7,7 @@
+ **/
+ 
+ #include <BiosInterface.h>
++#include <LimiarFirmwareProfile.h>
+ #include <IndustryStandard/SerialPortConsoleRedirectionTable.h>
+ #include <IndustryStandard/WatchdogActionTable.h>
+ 
+@@ -16,11 +17,11 @@
+         length,                                             \
+         rev,                                                \
+         0,                                                  \
+-        "VRTUAL",                                           \
+-        SIGNATURE_64('M','I','C','R','O','S','F','T'),      \
+-        1,                                                  \
+-        SIGNATURE_32('M','S','F','T'),                      \
+-        1                                                   \
++        LIMIAR_ACPI_OEM_ID,                                  \
++        LIMIAR_ACPI_OEM_TABLE_ID,                             \
++        LIMIAR_ACPI_OEM_REVISION,                             \
++        LIMIAR_ACPI_CREATOR_ID,                               \
++        LIMIAR_ACPI_CREATOR_REVISION                          \
+     },
+ 
+ #pragma pack(push, 1)
+diff --git a/MsvmPkg/MsvmPkgX64.dsc b/MsvmPkg/MsvmPkgX64.dsc
+index 907378e..e957151 100644
+--- a/MsvmPkg/MsvmPkgX64.dsc
++++ b/MsvmPkg/MsvmPkgX64.dsc
+@@ -449,7 +449,7 @@
+   gMsvmPkgTokenSpaceGuid.PcdProcIdleBase|0xFED3C000
+ 
+   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareRevision|0x00100032
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVendor|L"Microsoft"
++!include MsvmPkg/LimiarFirmwareProfile.dsc.inc
+ 
+   #
+   # The runtime state of this PCD can be modified in the debugger by
+@@ -491,21 +491,6 @@
+   # We are only supporting SMBIOS v3.1
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosVersion|0x0301
+ 
+-  # Default OEM ID for ACPI table creation, its length must be 0x6 bytes to follow ACPI specification.
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId|"VRTUAL"
+-
+-  # Default OEM Table ID for ACPI table creation, "MICROSFT", as a SIGNATURE_64 value.
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x5446534F5243494D
+-
+-  # Default OEM Revision for ACPI table creation.
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000001
+-
+-  # Default Creator ID for ACPI table creation, "MSFT", as a SIGNATURE_32 value.
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId|0x5446534D
+-
+-  # Default Creator Revision for ACPI table creation.
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorRevision|0x00000001
+-
+   # Default settings for serial ports
+   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultBaudRate|115200
+   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultDataBits|8
+diff --git a/MsvmPkg/SmbiosPlatformDxe/SmbiosPlatform.c b/MsvmPkg/SmbiosPlatformDxe/SmbiosPlatform.c
+index d73c2e4..3fee957 100644
+--- a/MsvmPkg/SmbiosPlatformDxe/SmbiosPlatform.c
++++ b/MsvmPkg/SmbiosPlatformDxe/SmbiosPlatform.c
+@@ -20,6 +20,8 @@
+ #include <IndustryStandard/Acpi.h>
+ #include <stddef.h>
+ #include "StaticAssert1.h"
++#include <LimiarFirmwareProfile.h>
++#define LIMIAR_SMBIOS_STRING_MAX  64
+ 
+ #define MAJOR_RELEASE_VERSION  4
+ #define MINOR_RELEASE_VERSION  1
+@@ -28,7 +30,9 @@ static CHAR8  RELEASE_VERSION_STRING[] = "Hyper-V UEFI DEBUG BUILD";
+ #else
+ static CHAR8  RELEASE_VERSION_STRING[] = "Hyper-V UEFI Release v4.1";
+ #endif
+-static CHAR8  RELEASE_DATE_STRING[] = "mm/dd/yyyy";
++static CHAR8  BIOS_VENDOR_STRING[] = LIMIAR_BIOS_VENDOR;
++static CHAR8  BIOS_VERSION_STRING[] = LIMIAR_BIOS_VERSION;
++static CHAR8  RELEASE_DATE_STRING[] = LIMIAR_BIOS_DATE;
+ 
+ //
+ // Complying with SMBIOS v3.1 specification.
+@@ -393,8 +397,8 @@ Return Value:
+   //
+   static CHAR8  *strings[] =
+   {
+-    MANUFACTURER_STRING,
+-    RELEASE_VERSION_STRING,
++    BIOS_VENDOR_STRING,
++    BIOS_VERSION_STRING,
+     RELEASE_DATE_STRING,
+     (CHAR8 *)NULL
+   };
+@@ -404,8 +408,8 @@ Return Value:
+   //
+   static struct {
+     SMBIOS_TABLE_TYPE0    Formatted;
+-    CHAR8                 Unformed[sizeof (MANUFACTURER_STRING) +
+-                                   sizeof (RELEASE_VERSION_STRING) +
++    CHAR8                 Unformed[sizeof (BIOS_VENDOR_STRING) +
++                                   sizeof (BIOS_VERSION_STRING) +
+                                    sizeof (RELEASE_DATE_STRING) +
+                                    1];
+   } biosInformation =
+@@ -462,22 +466,17 @@ Return Value:
+       //
+       {
+         1,         // AcpiIsSupported
+-        0x1C       // TargetContentDistributionEnabled, UefiSpecificationSupported, VirtualMachineSupported
++        LIMIAR_BIOS_CHARACTERISTICS_EXT2
+       },
+ 
+-      MAJOR_RELEASE_VERSION,
+-      MINOR_RELEASE_VERSION,
++      LIMIAR_BIOS_RELEASE_MAJOR,
++      LIMIAR_BIOS_RELEASE_MINOR,
+       0xFF,      // no field upgradeable embedded controller firmware
+       0xFF,      // no field upgradeable embedded controller firmware
+       { 0 },     // Extended Bios ROM Size
+     }
+   };
+ 
+-  //
+-  // Fill in build date as release date.
+-  //
+-  DateToSmbiosDate (__DATE__, sizeof (__DATE__), strings[2], sizeof (RELEASE_DATE_STRING));
+-
+   //
+   // Add the structure to the SMBIOS table. Error is not fatal and ignored.
+   //
+@@ -524,12 +523,12 @@ Return Value:
+   //
+   static struct {
+     SMBIOS_TABLE_TYPE1    Formatted;
+-    CHAR8                 Unformed[BiosInterfaceSmbiosStringMax + 1 + // Manufacturer
+-                                   BiosInterfaceSmbiosStringMax + 1 + // Product Name
+-                                   BiosInterfaceSmbiosStringMax + 1 + // Version
+-                                   BiosInterfaceSmbiosStringMax + 1 + // Serial Number
+-                                   BiosInterfaceSmbiosStringMax + 1 + // SKU Number
+-                                   BiosInterfaceSmbiosStringMax + 1 + // Family
++    CHAR8                 Unformed[LIMIAR_SMBIOS_STRING_MAX + 1 + // Manufacturer
++                                   LIMIAR_SMBIOS_STRING_MAX + 1 + // Product Name
++                                   LIMIAR_SMBIOS_STRING_MAX + 1 + // Version
++                                   LIMIAR_SMBIOS_STRING_MAX + 1 + // Serial Number
++                                   LIMIAR_SMBIOS_STRING_MAX + 1 + // SKU Number
++                                   LIMIAR_SMBIOS_STRING_MAX + 1 + // Family
+                                    1];
+   } systemInformation =
+ 
+@@ -638,6 +637,21 @@ Return Value:
+   }
+ 
+   CopyMem (&systemInformation.Formatted.Uuid, (VOID *)(UINTN)PcdGet64 (PcdBiosGuidPtr), sizeof (EFI_GUID));
++#ifdef LIMIAR_SYSTEM_MANUFACTURER
++  strings[0] = LIMIAR_SYSTEM_MANUFACTURER;
++#endif
++#ifdef LIMIAR_SYSTEM_PRODUCT_NAME
++  strings[1] = LIMIAR_SYSTEM_PRODUCT_NAME;
++#endif
++#ifdef LIMIAR_SYSTEM_VERSION
++  strings[2] = LIMIAR_SYSTEM_VERSION;
++#endif
++#ifdef LIMIAR_SYSTEM_SKU_NUMBER
++  strings[4] = LIMIAR_SYSTEM_SKU_NUMBER;
++#endif
++#ifdef LIMIAR_SYSTEM_FAMILY
++  strings[5] = LIMIAR_SYSTEM_FAMILY;
++#endif
+ 
+   //
+   // Add the structure to the SMBIOS table. Error is not fatal and ignored.
+@@ -687,12 +701,7 @@ Return Value:
+   //
+   static struct {
+     SMBIOS_TABLE_TYPE3    Formatted;
+-    CHAR8                 Unformed[sizeof (MANUFACTURER_STRING) +
+-                                   sizeof (RELEASE_VERSION_STRING) +
+-                                   BiosInterfaceSmbiosStringMax + 1 +
+-                                   BiosInterfaceSmbiosStringMax + 1 +
+-                                   sizeof (VIRTUAL_MACHINE_STRING) +
+-                                   2];
++    CHAR8                 Unformed[5 * (LIMIAR_SMBIOS_STRING_MAX + 1) + 1];
+   } systemEnclosure =
+ 
+   {
+@@ -739,6 +748,22 @@ Return Value:
+       BiosInterfaceSmbiosStringMax + 1
+       );
+ 
++#ifdef LIMIAR_CHASSIS_MANUFACTURER
++  strings[0] = LIMIAR_CHASSIS_MANUFACTURER;
++#endif
++#ifdef LIMIAR_CHASSIS_VERSION
++  strings[1] = LIMIAR_CHASSIS_VERSION;
++#endif
++#ifdef LIMIAR_CHASSIS_ASSET_TAG
++  strings[3] = LIMIAR_CHASSIS_ASSET_TAG;
++#endif
++#ifdef LIMIAR_CHASSIS_SKU_NUMBER
++  strings[4] = LIMIAR_CHASSIS_SKU_NUMBER;
++#endif
++#ifdef LIMIAR_CHASSIS_TYPE
++  systemEnclosure.Formatted.Type = LIMIAR_CHASSIS_TYPE;
++#endif
++
+   //
+   // Add the structure to the SMBIOS table.
+   //
+@@ -789,13 +814,7 @@ Return Value:
+   //
+   static struct {
+     SMBIOS_TABLE_TYPE2    Formatted;
+-    CHAR8                 Unformed[sizeof (MANUFACTURER_STRING) +
+-                                   sizeof (VIRTUAL_MACHINE_STRING) +
+-                                   sizeof (RELEASE_VERSION_STRING) +
+-                                   BiosInterfaceSmbiosStringMax + 1 +
+-                                   sizeof (NONE_STRING) +
+-                                   sizeof (VIRTUAL_MACHINE_STRING) +
+-                                   2];
++    CHAR8                 Unformed[6 * (LIMIAR_SMBIOS_STRING_MAX + 1) + 1];
+   } baseboardInformation =
+ 
+   {
+@@ -829,6 +848,22 @@ Return Value:
+       BiosInterfaceSmbiosStringMax + 1
+       );
+ 
++#ifdef LIMIAR_BASEBOARD_MANUFACTURER
++  strings[0] = LIMIAR_BASEBOARD_MANUFACTURER;
++#endif
++#ifdef LIMIAR_BASEBOARD_PRODUCT_NAME
++  strings[1] = LIMIAR_BASEBOARD_PRODUCT_NAME;
++#endif
++#ifdef LIMIAR_BASEBOARD_VERSION
++  strings[2] = LIMIAR_BASEBOARD_VERSION;
++#endif
++#ifdef LIMIAR_BASEBOARD_ASSET_TAG
++  strings[4] = LIMIAR_BASEBOARD_ASSET_TAG;
++#endif
++#ifdef LIMIAR_BASEBOARD_LOCATION
++  strings[5] = LIMIAR_BASEBOARD_LOCATION;
++#endif
++
+   //
+   // Add the structure to the SMBIOS table. Error is not fatal and ignored.
+   //
