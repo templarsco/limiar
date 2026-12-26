@@ -196,6 +196,30 @@ error 126 has this cause. The error may also indicate another missing
 dependency. The count is specific to this version, not a rule for future
 drivers. Do not add Vulkan/OpenCL or other packages based on assumptions.
 
+### AMD vs. NVIDIA GPU-PV Payload Differences
+
+Hyper-V GPU-PV uses the same `Add-VMGpuPartitionAdapter` and guest
+`HostDriverStore\FileRepository` transport for both AMD and NVIDIA cards,
+but the user-mode driver layout differs by vendor:
+
+| Aspect | AMD (Lab-Verified: RX 9070 XT) | NVIDIA (Community Path: e.g., RTX 4090 / 4090 D) |
+| --- | --- | --- |
+| Active kernel service | `amdkmdag` / `amduw23g` | `nvlddmkm` |
+| Primary `FileRepository` package | `u*.inf_amd64_<id>` | `nv_dispi.inf_amd64_<id>` (or OEM `nv*.inf_amd64_<id>`) |
+| Companion `FileRepository` packages | `amdogl.inf_amd64_<id>` (OpenGL; prevents Error 126) | Discovered from `Control\Class\{4d36e968-...}` (`UserModeDriverName`, `OpenGLDriverName`, etc.) |
+| `System32` / `SysWOW64` user-mode companions | Packaged inside `FileRepository` | DCH drivers place stubs/APIs in `System32` (`nvapi64.dll`, `nvcuda.dll`, `nvEncodeAPI64.dll`, `nvcuvid.dll`, `nvFBC64.dll`, `nvml.dll`, `nvopencl64.dll`, `nvoptix.dll`) and `SysWOW64` (`nvapi.dll`, `nvcuda.dll`, etc.) |
+| High MMIO window guidance | `32 GB` (tested on 16 GB RX 9070 XT) | `32 GB` or `64 GB` (recommended for 24 GB VRAM cards) |
+
+Use the unified vendor-aware script
+[Prepare-GpuPvDriver.ps1](../scripts/openhcl/Prepare-GpuPvDriver.ps1) to
+auto-detect AMD or NVIDIA from the selected adapter, collect both primary
+and companion packages plus any required NVIDIA `System32`/`SysWOW64` DLLs,
+record SHA-256 hashes in `driver-manifest.json`, and emit
+`Install-GuestGpuPvDriver.ps1`. Because Limiar's local hardware lab is
+AMD-only, NVIDIA GPU-PV has not yet been hardware-tested locally. See
+[NATIVE-OPENHCL-SETUP.md](NATIVE-OPENHCL-SETUP.md) for the full end-to-end
+procedure.
+
 ### Limits of Previously Published Helpers
 
 [Prepare-GpuDriver.ps1](../scripts/windows/Prepare-GpuDriver.ps1) prepares

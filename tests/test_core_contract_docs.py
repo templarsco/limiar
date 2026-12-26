@@ -27,16 +27,32 @@ LICENSING_DOCUMENTS = (
     Path("docs/OPENHCL-COMPATIBILITY.md"),
     Path("docs/GPU-PV-E-DDA.md"),
     Path("docs/KERNEL-COMPATIBILITY-STUDY.md"),
+    Path("docs/NATIVE-OPENHCL-SETUP.md"),
+    Path("docs/SMBIOS-CUSTOMIZATION.md"),
 )
 RESTRICTED_FILES = {
     "docs/GPU-PV-E-DDA.md",
     "docs/KERNEL-COMPATIBILITY-STUDY.md",
     "docs/LIMIAR-FIRMWARE-BASE.md",
+    "docs/NATIVE-OPENHCL-SETUP.md",
     "docs/PUBLICATION-REVIEW.md",
+    "docs/SMBIOS-CUSTOMIZATION.md",
+    "profiles/openhcl/bare-metal-reference.json",
     "profiles/openhcl/limiar-reference.json",
+    "scripts/openhcl/Build-Firmware.ps1",
+    "scripts/openhcl/Build-Igvm.ps1",
+    "scripts/openhcl/Collect-GuestFirmware.ps1",
     "scripts/openhcl/Firmware.psm1",
+    "scripts/openhcl/New-OpenHclVm.ps1",
+    "scripts/openhcl/New-ParallelSmbiosProfile.ps1",
+    "scripts/openhcl/Prepare-Firmware.ps1",
+    "scripts/openhcl/Prepare-GpuPvDriver.ps1",
+    "scripts/openhcl/Test-GuestFirmware.ps1",
+    "scripts/openhcl/verify_igvm.py",
+    "tests/gpu_pv_driver_prep.ps1",
     "tests/gpu_tutorial.ps1",
     "tests/openhcl_limiar_profile.ps1",
+    "tests/openhcl_parallel_smbios.ps1",
 }
 
 

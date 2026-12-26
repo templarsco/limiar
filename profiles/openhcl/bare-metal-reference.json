@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "bios": {
+    "vendor": "American Megatrends Inc.",
+    "version": "1.00",
+    "release_date": "01/15/2026",
+    "release_major": 1,
+    "release_minor": 0,
+    "virtual_machine": false
+  },
+  "acpi": {
+    "oem_id": "LIMIAR",
+    "oem_table_id": "DESKTOP ",
+    "oem_revision": 17244169,
+    "creator_id": "AMI ",
+    "creator_revision": 65555,
+    "preferred_pm_profile": 1,
+    "profile_replacement_headers": true,
+    "waet_enabled": false,
+    "low_power_s0_idle_capable": true,
+    "hibernate_enabled": true,
+    "legacy_timer_enabled": true,
+    "generation_counter_enabled": false,
+    "pch_container_enabled": true
+  },
+  "machine": {
+    "system": {
+      "manufacturer": "Limiar Hardware Reference",
+      "product_name": "Limiar Desktop Workstation",
+      "version": "1.0",
+      "sku_number": "LIMIAR-BM-REF",
+      "family": "Desktop"
+    },
+    "baseboard": {
+      "manufacturer": "Limiar Hardware Reference",
+      "product_name": "LMR-ATX-REF",
+      "version": "Rev 1.xx",
+      "asset_tag": "Default string",
+      "location": "Default string"
+    },
+    "chassis": {
+      "manufacturer": "Limiar Hardware Reference",
+      "version": "Default string",
+      "asset_tag": "Default string",
+      "sku_number": "Default string",
+      "type": 3
+    }
+  }
+}
